@@ -8,9 +8,12 @@ branding:
 inputs:
   version:
     description: >-
-      NSH version or channel to install: `stable` (default, latest release),
-      `nightly` (latest nightly build of main), a partial version such as
-      `0.8`, or an exact release tag such as `v0.9.0` or `0.9.0`.
+      NSH version or channel to install: `stable` (latest release), `nightly`
+      (latest nightly build of main), a partial version such as `0.8`, or an
+      exact release tag such as `v0.9.0` or `0.9.0`. Precedence: non-empty
+      `version` input wins; otherwise `.nsh_version` in the workspace root is
+      used; otherwise defaults to `stable` (or `nightly` when referenced via
+      `@nightly`).
     required: false
   components:
     description: >-
