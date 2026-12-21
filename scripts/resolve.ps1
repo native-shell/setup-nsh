@@ -29,7 +29,18 @@ $asset = "nsh-$platform.zip"
 # 2. Resolve requested version / channel
 $rawVersion = if ($env:NSH_INPUT_VERSION) { $env:NSH_INPUT_VERSION.Trim() } else { '' }
 if (-not $rawVersion) {
-    if ($env:NSH_ACTION_REF -eq 'nightly') {
+    $workspaceRoot = if ($env:GITHUB_WORKSPACE) { $env:GITHUB_WORKSPACE } else { (Get-Location).Path }
+    $versionFile = Join-Path $workspaceRoot '.nsh_version'
+    if (Test-Path -Path $versionFile -PathType Leaf) {
+        $fileContent = [IO.File]::ReadAllText($versionFile, [Text.Encoding]::UTF8)
+        $rawVersion = $fileContent.TrimStart([char]0xFEFF).Trim()
+        if (-not $rawVersion) {
+            Fail "invalid version spec in '$versionFile': file is empty"
+        }
+        if ($rawVersion -match '[\r\n]') {
+            Fail "invalid version spec in '$versionFile': expected a single line"
+        }
+    } elseif ($env:NSH_ACTION_REF -eq 'nightly') {
         $rawVersion = 'nightly'
     } else {
         $rawVersion = 'stable'

@@ -51,7 +51,19 @@ asset="nsh-${platform}.tar.gz"
 # 2. Resolve requested version / channel
 raw_version="$(trim "${NSH_INPUT_VERSION:-}")"
 if [ -z "$raw_version" ]; then
-  if [ "${NSH_ACTION_REF:-}" = "nightly" ]; then
+  version_file="${GITHUB_WORKSPACE:-.}/.nsh_version"
+  if [ -f "$version_file" ]; then
+    file_content="$(<"$version_file")"
+    bom=$'\xEF\xBB\xBF'
+    file_content="${file_content#"$bom"}"
+    raw_version="$(trim "$file_content")"
+    if [ -z "$raw_version" ]; then
+      fail "invalid version spec in '${version_file}': file is empty"
+    fi
+    if [[ "$raw_version" == *$'\n'* || "$raw_version" == *$'\r'* ]]; then
+      fail "invalid version spec in '${version_file}': expected a single line"
+    fi
+  elif [ "${NSH_ACTION_REF:-}" = "nightly" ]; then
     raw_version="nightly"
   else
     raw_version="stable"
