@@ -124,7 +124,8 @@ if ($env:GITHUB_PATH) {
 
 # Install requested components unless we got an exact cache hit (local or Actions cache).
 if ($components -and $localHit -ne 'true' -and $cacheHit -ne 'true') {
-    $compArgs = $components -split '\s+' | Where-Object { $_ }
+    # @(): a single component would otherwise be a string, which splats as its letters.
+    $compArgs = @($components -split '\s+' | Where-Object { $_ })
     Write-Host "Installing NSH components: $components"
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         & $nshBin component add @compArgs

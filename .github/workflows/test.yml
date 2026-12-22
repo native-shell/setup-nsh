@@ -87,12 +87,13 @@ jobs:
           test "$SECOND_HIT" = "true"
 
   components:
-    name: Components (${{ matrix.os }})
+    name: Components (${{ matrix.os }}, ${{ matrix.components }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        components: ["web, tui", tui]
     steps:
       - uses: actions/checkout@v7
 
@@ -100,13 +101,18 @@ jobs:
         uses: ./
         with:
           version: stable
-          components: web, tui
+          components: ${{ matrix.components }}
+          # A cache hit skips the component install this job checks.
+          cache: false
 
       - name: Verify components are installed
         shell: bash
+        env:
+          COMPONENTS: ${{ matrix.components }}
         run: |
           set -euo pipefail
           out="$(nsh component list 2>&1)"
           echo "$out"
-          printf '%s\n' "$out" | grep -E '^web[[:space:]]+installed([[:space:]]|$)'
-          printf '%s\n' "$out" | grep -E '^tui[[:space:]]+installed([[:space:]]|$)'
+          for component in ${COMPONENTS//,/ }; do
+            printf '%s\n' "$out" | grep -E "^${component}[[:space:]]+installed([[:space:]]|\$)"
+          done
