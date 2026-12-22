@@ -102,8 +102,8 @@ jobs:
         with:
           version: stable
           components: ${{ matrix.components }}
-          # A cache hit skips the component install this job checks.
-          cache: false
+          # A cache hit would skip the install the single component checks.
+          cache: ${{ matrix.components != 'tui' }}
 
       - name: Verify components are installed
         shell: bash
