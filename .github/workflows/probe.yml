@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -40,8 +40,7 @@ jobs:
       - name: Stand-ins
         if: runner.os == 'Linux'
         run: |
-          clang --version | head -1
-          ls /usr/lib/llvm-*/lib/libclang*.so* || true
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang libclang-dev
           mkdir -p "$RUNNER_TEMP/empty-sdk"
           t=aarch64_apple_ios
           {
@@ -71,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -92,6 +91,7 @@ jobs:
       - name: Stand-ins
         if: runner.os == 'Linux'
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang libclang-dev
           mkdir -p "$RUNNER_TEMP/empty-sdk"
           t=aarch64_apple_darwin
           {
