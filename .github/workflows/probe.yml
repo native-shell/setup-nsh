@@ -30,7 +30,7 @@ jobs:
           {
             echo "CC_aarch64_apple_ios=$GITHUB_WORKSPACE/.github/ci/apple-cc.sh"
             echo "CXX_aarch64_apple_ios=$GITHUB_WORKSPACE/.github/ci/apple-cc.sh"
-            echo "AR_aarch64_apple_ios=true"
+            echo "AR_aarch64_apple_ios=$GITHUB_WORKSPACE/.github/ci/apple-cc.sh"
             echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_ios=--target=aarch64-unknown-linux-gnu"
             echo "SDKROOT=$RUNNER_TEMP/no-sdk"
           } >> "$GITHUB_ENV"
