@@ -39,12 +39,6 @@ jobs:
           toolchain: stable
           targets: aarch64-apple-ios
           components: clippy
-      # huacnlee/cargo, and the dependencies' builds: main's runs save
-      # them, pull requests restore them.
-      - name: Cargo
-        uses: ./.github/actions/cargo
-        with:
-          cache: ios
       # The release's features: the embedding API (`embed`) and the
       # development host (`dev`), and nsh-extra's iOS modules.
       - name: Clippy
