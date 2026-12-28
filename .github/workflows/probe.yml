@@ -1,0 +1,115 @@
+name: Probe
+on:
+  push:
+    branches: [agent/T-17622-probe]
+permissions:
+  contents: read
+concurrency:
+  group: probe
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUSTUP_TOOLCHAIN: stable
+  IOS_ARGS: >-
+    -p nsh-platform-ios -p nsh-ios-host -p nsh-ios-app -p nsh-extra
+    --features nsh-platform-ios/embed,nsh-platform-ios/dev,nsh-extra/camera,nsh-extra/photos,nsh-extra/location,nsh-extra/push,nsh-extra/share,nsh-extra/speech
+jobs:
+  ios:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: probe-src
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: longbridge/nsh
+          path: nsh
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+          targets: aarch64-apple-ios
+          components: clippy
+      - name: Stand-ins
+        if: runner.os == 'Linux'
+        run: |
+          clang --version | head -1
+          ls /usr/lib/llvm-*/lib/libclang*.so* || true
+          mkdir -p "$RUNNER_TEMP/empty-sdk"
+          t=aarch64_apple_ios
+          {
+            echo "CC_$t=$GITHUB_WORKSPACE/probe-src/probe/cc.sh"
+            echo "CXX_$t=$GITHUB_WORKSPACE/probe-src/probe/cc.sh"
+            echo "AR_$t=ar"
+            echo "SDKROOT=$RUNNER_TEMP/empty-sdk"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_$t=--target=$(uname -m)-unknown-linux-gnu"
+          } >> "$GITHUB_ENV"
+      - name: Clippy
+        working-directory: nsh
+        run: cargo clippy --locked --target aarch64-apple-ios $IOS_ARGS -- -D warnings
+      - name: A type error in the iOS backend fails
+        working-directory: nsh
+        run: |
+          echo 'fn _probe() -> u32 { "x" }' >> crates/nsh-platform-ios/src/lib.rs
+          if cargo clippy --locked --target aarch64-apple-ios $IOS_ARGS -- -D warnings 2> err.txt; then exit 1; fi
+          grep -A6 'E0308' err.txt
+          git checkout crates
+      - name: A lint in the shared Apple code fails
+        working-directory: nsh
+        run: |
+          echo 'pub fn _probe(x: &Vec<u8>) -> bool { x.len() == 0 }' >> crates/nsh-platform-apple/src/lib.rs
+          if cargo clippy --locked --target aarch64-apple-ios $IOS_ARGS -- -D warnings 2> err.txt; then exit 1; fi
+          grep -A6 'len_zero\|ptr_arg' err.txt | head -30
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: probe-src
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: longbridge/nsh
+          path: nsh
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin
+          components: clippy
+      - name: Stand-ins
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/empty-sdk"
+          t=aarch64_apple_darwin
+          {
+            echo "CC_$t=$GITHUB_WORKSPACE/probe-src/probe/cc.sh"
+            echo "CXX_$t=$GITHUB_WORKSPACE/probe-src/probe/cc.sh"
+            echo "AR_$t=ar"
+            echo "SDKROOT=$RUNNER_TEMP/empty-sdk"
+            echo "BINDGEN_EXTRA_CLANG_ARGS_$t=--target=x86_64-unknown-linux-gnu"
+          } >> "$GITHUB_ENV"
+      - name: Clippy (rust-app)
+        if: ${{ !cancelled() }}
+        working-directory: nsh
+        run: cargo clippy --target aarch64-apple-darwin -p gallery-native -p nsh-extra --all-targets --features nsh-extra/camera,nsh-extra/location,nsh-extra/photos,nsh-extra/push,nsh-extra/share,nsh-extra/speech --locked -- -D warnings
+      - name: Clippy (macOS without optional features)
+        if: ${{ !cancelled() }}
+        working-directory: nsh
+        run: cargo clippy --target aarch64-apple-darwin -p nsh-macos-app --locked --no-default-features --features js -- -D warnings
+      - name: Clippy (GPUI, runtime shaders)
+        if: ${{ !cancelled() }}
+        working-directory: nsh/crates/gpui
+        run: cargo clippy --target aarch64-apple-darwin --locked --all-targets --features nsh-platform-gpui/dev,nsh-platform-gpui/runtime-shaders -- -D warnings
