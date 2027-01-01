@@ -26,6 +26,14 @@ inputs:
       Cache the installed NSH distribution and components across workflow runs.
     required: false
     default: "true"
+  nsh-setup:
+    description: >-
+      NSH Setup to install, the compiler that `nsh package --target windows`
+      makes an installer with: `latest`, an exact version such as `0.1.1`, or
+      `false`. The default, `auto`, is the latest on Windows runners and none
+      on others. Its `ISCC` goes before an Inno Setup in `PATH`.
+    required: false
+    default: auto
   token:
     description: >-
       GitHub token used when resolving partial versions (e.g., `0.8`) via the
@@ -52,6 +60,9 @@ outputs:
   cache-hit:
     description: Whether the NSH installation was restored from cache (`true` or `false`)
     value: ${{ steps.install-unix.outputs.cache-hit || steps.install-windows.outputs.cache-hit }}
+  nsh-setup-version:
+    description: Installed version of NSH Setup (e.g., `0.1.1`), empty without it
+    value: ${{ steps.nsh-setup-unix.outputs.version || steps.nsh-setup-windows.outputs.version }}
 
 runs:
   using: composite
@@ -116,3 +127,19 @@ runs:
         NSH_LOCAL_HIT: ${{ steps.resolve-windows.outputs.local-hit }}
         NSH_CACHE_HIT: ${{ steps.cache.outputs.cache-hit || 'false' }}
       run: '& "${{ github.action_path }}\scripts\install.ps1"'
+
+    - id: nsh-setup-unix
+      name: Install NSH Setup
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        NSH_SETUP_VERSION: ${{ inputs.nsh-setup }}
+      run: bash "${{ github.action_path }}/scripts/nsh-setup.sh"
+
+    - id: nsh-setup-windows
+      name: Install NSH Setup
+      if: runner.os == 'Windows'
+      shell: powershell
+      env:
+        NSH_SETUP_VERSION: ${{ inputs.nsh-setup }}
+      run: '& "${{ github.action_path }}\scripts\nsh-setup.ps1"'

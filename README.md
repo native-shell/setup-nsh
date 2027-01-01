@@ -75,6 +75,21 @@ jobs:
       - run: nsh test
 ```
 
+### Windows installers
+
+`nsh package --target windows` makes `<app>-setup.exe` when it finds a compiler of Inno Setup scripts. On Windows
+runners this action installs one, [NSH Setup](https://github.com/huacnlee/nsh-setup), and puts its `ISCC` before an Inno
+Setup in `PATH`. To stay with that Inno Setup, turn it off:
+
+```yaml
+steps:
+  - uses: native-shell/setup-nsh@v1
+    with:
+      nsh-setup: false
+```
+
+On Linux (`x86_64`) and macOS (`arm64`), `nsh-setup: latest` installs it.
+
 ## Inputs
 
 All inputs are optional.
@@ -84,6 +99,7 @@ All inputs are optional.
 | `version` | NSH version or channel to install: `stable` (latest release), `nightly` (latest nightly build of `main`), a partial version (`0.8`, `v0.8`), or an exact release (`v0.9.0`, `0.9.0`). | `stable` |
 | `components` | Comma- or whitespace-separated list of NSH components to install via `nsh component add` (e.g., `android, web`). | `""` |
 | `cache` | Cache the installed NSH distribution and components across workflow runs using `actions/cache`. | `true` |
+| `nsh-setup` | [NSH Setup](https://github.com/huacnlee/nsh-setup) to install: `latest`, an exact version (`0.1.1`), or `false`. `auto` is the latest on Windows runners and none on others. | `auto` |
 | `token` | GitHub token used only when resolving partial versions (e.g., `0.8`) via the GitHub API. | `${{ github.token }}` |
 
 ## Outputs
@@ -95,6 +111,7 @@ All inputs are optional.
 | `tag` | Resolved GitHub release tag. | `v0.9.0`, `nightly` |
 | `channel` | Resolved release channel (`stable` or `nightly`). | `stable`, `nightly` |
 | `cachekey` | Short build identifier suitable for custom cache keys. | `v0.9.0`, `nightly-20261210-79cdf20` |
+| `nsh-setup-version` | Installed version of NSH Setup, empty without it. | `0.1.1` |
 | `cache-hit` | Whether NSH was restored from local tool cache or GitHub Actions cache (`true` / `false`). | `true` |
 
 ## Supported platforms

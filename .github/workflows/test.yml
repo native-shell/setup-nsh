@@ -110,3 +110,60 @@ jobs:
           echo "$out"
           printf '%s\n' "$out" | grep -E '^web[[:space:]]+installed([[:space:]]|$)'
           printf '%s\n' "$out" | grep -E '^tui[[:space:]]+installed([[:space:]]|$)'
+
+  nsh-setup:
+    name: NSH Setup (${{ matrix.os }}, ${{ matrix.version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, version: auto, installed: true }
+          - { os: windows-latest, version: "0.1.1", installed: true }
+          - { os: windows-latest, version: "false", installed: false }
+          - { os: windows-11-arm, version: auto, installed: true }
+          - { os: ubuntu-latest, version: latest, installed: true }
+          - { os: ubuntu-latest, version: auto, installed: false }
+          - { os: macos-latest, version: latest, installed: true }
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: setup
+        uses: ./
+        with:
+          nsh-setup: ${{ matrix.version }}
+
+      - name: Verify the version
+        shell: bash
+        env:
+          INSTALLED: ${{ matrix.installed }}
+          REQUESTED: ${{ matrix.version }}
+          OUT_VERSION: ${{ steps.setup.outputs.nsh-setup-version }}
+        run: |
+          set -euo pipefail
+          if [ "$INSTALLED" = false ]; then test -z "$OUT_VERSION"; exit 0; fi
+          [[ "$OUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]
+          [[ "$REQUESTED" != 0.* ]] || test "$OUT_VERSION" = "$REQUESTED"
+
+      - name: Package an app for Windows with its installer
+        if: runner.os == 'Windows' && matrix.installed
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(dirname "$(command -v ISCC.exe)")" = "$(cygpath "$RUNNER_TOOL_CACHE")/nsh-setup/${{ steps.setup.outputs.nsh-setup-version }}"
+          cd "$RUNNER_TEMP"
+          nsh init sample --template ts
+          cd sample
+          nsh package --target windows -o out
+          ls -l out
+          test -n "$(find out -name '*-setup.exe')"
+
+      - name: Compile an installer
+        if: runner.os != 'Windows' && matrix.installed
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          printf '[Setup]\nAppName=Sample\nAppVersion=1.0\nDefaultDirName={autopf}\\Sample\nOutputBaseFilename=sample-setup\n' > sample.iss
+          iscc -Q -Oout sample.iss
+          test -s out/sample-setup.exe
